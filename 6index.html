@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EngMohammad Solar Calculator – Protected</title>
+<style>
+body { font-family: Arial,sans-serif; background:#0f172a; color:white; text-align:center; padding:20px;}
+.container { background:#1e293b; padding:20px; border-radius:12px; max-width:500px; margin:auto;}
+label { display:block; text-align:left; margin:10px 0 5px; color:#facc15; }
+input,select { width:100%; padding:10px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:white; box-sizing:border-box; }
+button { background:#facc15; color:#0f172a; padding:15px; border:none; border-radius:8px; font-weight:bold; margin-top:15px; cursor:pointer;}
+.result { margin-top:20px; background:#334155; padding:15px; border-radius:10px; text-align:left; line-height:1.8;}
+.hidden { display:none; }
+</style>
+</head>
+<body>
+
+<h2>⚡ EngMohammad Solar Calculator – Protected</h2>
+
+<div class="container" id="loginDiv">
+    <label>كلمة السر:</label>
+    <input type="password" id="passwordInput" placeholder="أدخل كلمة السر">
+    <button onclick="checkPassword()">دخول</button>
+    <p style="color:#f87171;">⚠️ بدون كلمة السر لا يمكنك الدخول</p>
+</div>
+
+<div class="container hidden" id="calculatorDiv">
+    <!-- حاسبة الطاقة الشمسية PRO -->
+    <label>System Type</label>
+    <select id="systemType"><option>Off-Grid</option><option>On-Grid</option><option>Hybrid</option></select>
+
+    <label>Daily Load (kWh)</label>
+    <input type="number" id="dailyLoad" placeholder="مثال: 12">
+
+    <label>Panel Watt (W)</label>
+    <input type="number" id="panelWatt" placeholder="مثال: 600">
+
+    <label>Peak Sun Hours</label>
+    <input type="number" id="sunHours" placeholder="مثال: 5.5">
+
+    <label>System Voltage (V)</label>
+    <select id="systemVoltage"><option value="12">12V</option><option value="24">24V</option><option value="48">48V</option></select>
+
+    <label>Battery Type</label>
+    <select id="batteryType"><option value="agm">AGM (DOD 50%)</option><option value="gel">Gel (DOD 60%)</option><option value="lithium">Lithium (DOD 90%)</option></select>
+
+    <label>Battery Capacity (Ah)</label>
+    <input type="number" id="batteryAh" placeholder="مثال: 200">
+
+    <label>Battery Voltage (V)</label>
+    <input type="number" id="batteryVolt" placeholder="مثال: 12">
+
+    <label>Autonomy Days</label>
+    <input type="number" id="days" value="1">
+
+    <button onclick="calculate()">احسب النظام Auto-OK</button>
+
+    <div class="result" id="output">نتائج الحساب ستظهر هنا...</div>
+</div>
+
+<script>
+// كلمة السر
+const correctPassword = "EngMohammad123";
+
+function checkPassword() {
+    const input = document.getElementById("passwordInput").value;
+    if(input === correctPassword) {
+        document.getElementById("loginDiv").classList.add("hidden");
+        document.getElementById("calculatorDiv").classList.remove("hidden");
+    } else {
+        alert("⚠️ كلمة السر خاطئة");
+    }
+}
+
+// دوال الحاسبة (مثل النسخة PRO Auto-OK)
+function closestBreaker(value){
+    const breakers=[1,2,3,4,6,10,13,16,20,25,32,40,50,63,80,100,125,160,200,250];
+    for(let i=0;i<breakers.length;i++){ if(value<=breakers[i]) return breakers[i]; }
+    return breakers[breakers.length-1];
+}
+
+function calculate(){
+const load=parseFloat(document.getElementById("dailyLoad").value);
+const pWatt=parseFloat(document.getElementById("panelWatt").value);
+const sun=parseFloat(document.getElementById("sunHours").value);
+const sysVolt=parseFloat(document.getElementById("systemVoltage").value);
+const batteryAh=parseFloat(document.getElementById("batteryAh").value);
+const batteryVolt=parseFloat(document.getElementById("batteryVolt").value);
+const days=parseFloat(document.getElementById("days").value);
+const batteryType=document.getElementById("batteryType").value;
+
+if(!load||!pWatt||!sun||!sysVolt||!batteryAh||!batteryVolt||!days){ alert("أكمل جميع الحقول"); return; }
+
+let dod=(batteryType==="lithium")?0.9:(batteryType==="agm")?0.5:0.6;
+let lossFactor=1.2, panelEff=0.75;
+let voc=45, isc=13;
+
+let requiredPower=(load*1000*lossFactor)/(sun*panelEff);
+let seriesPanels=Math.ceil(sysVolt/voc); if(seriesPanels<1) seriesPanels=1;
+let parallelPanels=Math.ceil(requiredPower/(seriesPanels*pWatt));
+let panelsFinal=seriesPanels*parallelPanels;
+
+let chargeCurrent=(panelsFinal*pWatt)/sysVolt;
+let mpptCurrent=Math.max(chargeCurrent*1.1, isc*parallelPanels*1.25);
+let dcBreaker=closestBreaker(chargeCurrent*1.25);
+let acBreaker=closestBreaker(((load*1000)/220)*1.25);
+
+let totalAhRequired=(load*1000*days)/(sysVolt*dod);
+let batteriesSeries=Math.ceil(sysVolt/batteryVolt);
+let batteriesParallel=Math.ceil(totalAhRequired/batteryAh);
+let totalBatteries=batteriesSeries*batteriesParallel;
+
+document.getElementById("output").innerHTML=
+`
+<b>☀️ Panels:</b> ${panelsFinal} لوح<br>
+↳ Series: ${seriesPanels}<br>
+↳ Parallel: ${parallelPanels}<br>
+<b>Voc اللوح:</b> ${voc} V<br>
+<b>Isc اللوح:</b> ${isc} A<br>
+<hr>
+<b>🔋 Batteries:</b> ${totalBatteries} بطارية<br>
+↳ Series: ${batteriesSeries}<br>
+↳ Parallel: ${batteriesParallel}<br>
+<hr>
+<b>⚡ Required Capacity:</b> ${totalAhRequired.toFixed(1)} Ah<br>
+<b>🔋 Charge Current:</b> ${chargeCurrent.toFixed(1)} A<br>
+<b>🔌 DC Breaker:</b> ${dcBreaker} A<br>
+<b>🔌 AC Breaker:</b> ${acBreaker} A<br>
+<b>⚙ MPPT Recommended:</b> ${mpptCurrent.toFixed(1)} A<br>
+✔ النظام كافي تمامًا ✅
+`;
+}
+</script>
+</body>
+</html>
